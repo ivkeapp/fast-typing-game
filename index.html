@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="sr-Latn">
+<head>
+<meta charset="utf-8">
+<title>Brzo kucanje</title>
+<meta name="claude:search" content="Igra kucanja na srpskom (typing speed test). Igrač prekucava nasumične reči jedan ili dva minuta, a igra meri tačna slova po sekundi, tačnost i greške i pamti rekord. Izgleda kao crvena pisaća mašina sa listom papira.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Sofia+Sans:wght@500;800&display=swap">
+<style>
+:root{color-scheme:light dark;--red:light-dark(#c9211b,#8f1511);--deep:light-dark(#a51712,#6d0e0b);--paper:light-dark(#fffdf8,#efe9de);--black:#1b1817;--orange:#ffa033}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--red);color:#fff;font:500 17px/1.4 "Sofia Sans",system-ui,sans-serif;overflow-x:clip}
+main{max-width:960px;min-height:100%;margin:auto;padding:24px 16px;display:flex;flex-direction:column;justify-content:center}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 24px;margin-bottom:24px}
+h1{font-size:clamp(32px,6vw,46px);font-weight:800;line-height:1.05;margin:0}
+p{margin:0}
+/* papir i valjak */
+#paper{position:relative;margin:0 6%;height:290px;padding:32px clamp(18px,5vw,48px) 0;background:var(--paper);color:var(--black);border-radius:3px 3px 0 0;font-family:"Courier Prime","Courier New",monospace}
+#hint{height:24px;font-size:16px;color:#6a625d}
+#view{height:174px;margin:22px 0 0 -6px;padding-left:6px;overflow:hidden;font-size:clamp(23px,4vw,30px);line-height:58px}
+#text{position:relative;display:flex;flex-wrap:wrap;column-gap:.6em;color:#756d68;transition:transform .15s}
+#text span{overflow-wrap:anywhere}
+#text .ok{color:var(--black);font-weight:700}
+#text .bad{color:#c9211b;font-weight:700;text-decoration:underline}
+#text .miss{text-decoration:underline #c9211b}
+#text .cur{box-shadow:-3px 0 #c9211b}
+#text .end{box-shadow:3px 0 #c9211b}
+#typed{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;font-size:16px;cursor:text}
+#result{display:grid;gap:8px;align-content:center;height:220px}
+#score{font-size:clamp(60px,13vw,96px);font-weight:700;line-height:1}
+#score small{display:inline-block;line-height:1.2;font-size:clamp(18px,4vw,26px);font-weight:400}
+[hidden]{display:none!important}
+#roller{height:44px;border-radius:8px;background:linear-gradient(#4a4442,var(--black) 55%);position:relative;z-index:1}
+/* telo mašine */
+#body{background:var(--deep);margin:0 3%;padding:26px clamp(16px,4vw,36px) 30px;border-radius:0 0 26px 26px}
+dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 24px}
+dl div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+dd{margin:0;font-size:clamp(30px,7vw,46px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+#controls{display:flex;flex-wrap:wrap;gap:12px}
+button{min-height:52px;padding:0 22px;border:0;border-radius:26px;background:var(--black);color:#fff;font:inherit;cursor:pointer;box-shadow:0 4px #0006}
+button:active{transform:translateY(3px);box-shadow:0 1px #0006}
+button[aria-pressed=true]{background:var(--orange);color:var(--black)}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#again{margin-left:auto}
+@media(max-width:600px){#score small{display:block}#paper{margin:0 3%}#body{margin:0}button{padding:0 16px}#again{margin-left:0}}
+@media(prefers-reduced-motion:reduce){#text{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Brzo kucanje</h1>
+    <p id="best"></p>
+  </header>
+
+  <div id="paper">
+    <p id="hint"></p>
+    <div id="view"><div id="text" aria-hidden="true"></div></div>
+    <div id="result" role="status" hidden>
+      <p id="score"></p>
+      <p id="summary"></p>
+      <p id="record"></p>
+    </div>
+    <input id="typed" type="text" aria-label="Ovde kucaj prikazane reči" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+  </div>
+  <div id="roller"></div>
+
+  <div id="body">
+    <dl>
+      <div><dt>preostalo vreme</dt><dd id="time"></dd></div>
+      <div><dt>slova u sekundi</dt><dd id="speed"></dd></div>
+      <div><dt>tačnost</dt><dd id="accuracy"></dd></div>
+    </dl>
+    <div id="controls">
+      <button id="min1" type="button">1 minut</button>
+      <button id="min2" type="button">2 minuta</button>
+      <button id="marks" type="button">Slova č ć š ž đ</button>
+      <button id="again" type="button">Ispočetka (Esc)</button>
+    </div>
+  </div>
+</main>
+
+<script>
+{
+const WORDS = `dan noć kuća grad selo reka more planina sunce mesec zvezda kiša sneg vetar oblak nebo zemlja voda vatra drvo
+list cvet trava šuma put ulica most voz auto bicikl brod avion škola knjiga olovka papir slovo reč rečenica priča pesma muzika
+igra lopta drug drugarica brat sestra majka otac deda baba dete čovek žena ljudi prijatelj komšija učitelj lekar radnik pekar
+hleb mleko sir jabuka kruška šljiva višnja grožđe supa kafa čaj šećer med so riba meso ručak večera doručak sto stolica prozor
+vrata soba kuhinja krevet lampa sat telefon ekran tastatura miš računar posao novac prodavnica pijaca park bioskop film slika
+boja crvena plava zelena žuta bela crna velik mali dobar loš nov star brz spor lep jak tih glasan topao hladan visok nizak
+dug kratak lak težak srećan tužan vredan pametan raditi pisati čitati kucati trčati hodati spavati jesti piti gledati slušati
+misliti znati voleti želeti imati moći hteti doći otići stići početi završiti otvoriti zatvoriti kupiti prodati naći tražiti
+pitati reći danas sutra juče uvek nikad često ponekad možda zajedno ovde tamo gore dole levo desno blizu daleko brzo polako
+jutro veče nedelja godina proleće leto jesen zima vreme život svet srce ruka noga glava oko uho pas mačka ptica konj medved
+vuk lisica zec između posle pre zato jer ali ili kada gde kako koliko svaki drugi prvi treći mnogo malo više manje`.split(/\s+/);
+
+const $ = id => document.getElementById(id);
+const input = $('typed'), text = $('text');
+const num = n => n.toFixed(1).replace('.', ',');
+
+// Podešavanja i rekordi ostaju u ovom browseru.
+let saved = { seconds: 60, marks: false, best: {} };
+try { saved = { ...saved, ...JSON.parse(localStorage.getItem('brzo-kucanje')) }; } catch {}
+const save = () => { try { localStorage.setItem('brzo-kucanje', JSON.stringify(saved)); } catch {} };
+
+let words, state, startedAt, timer, last, good, bad;   // state: ready | running | done
+
+const plain = w => w.replace(/đ/g, 'dj').replace(/[čć]/g, 'c').replace(/š/g, 's').replace(/ž/g, 'z');
+
+function addWords(n) {
+  while (n--) {
+    let w;
+    do { w = WORDS[Math.floor(Math.random() * WORDS.length)]; if (!saved.marks) w = plain(w); } while (w === words.at(-1));
+    words.push(w);
+    text.append(document.createElement('span'));
+    drawWord(words.length - 1, []);
+  }
+}
+
+function drawWord(i, typed) {
+  const target = words[i], t = typed[i] ?? '', cur = Math.max(typed.length - 1, 0);
+  const letters = [];
+  for (let j = 0; j < Math.max(target.length, t.length); j++) {
+    const s = document.createElement('span');
+    s.textContent = target[j] ?? t[j];
+    if (j < t.length) s.className = t[j] === target[j] ? 'ok' : 'bad';
+    else if (i < cur) s.className = 'miss';
+    if (i === cur && j === t.length) s.classList.add('cur');
+    letters.push(s);
+  }
+  if (i === cur && t.length >= target.length) letters.at(-1).classList.add('end');
+  text.children[i].replaceChildren(...letters);
+}
+
+function correctLetters() {
+  let n = 0;
+  last.split(' ').forEach((t, i) => { for (let j = 0; j < t.length; j++) if (t[j] === words[i][j]) n++; });
+  return n;
+}
+
+function scrollToWord(i) {
+  text.style.transform = `translateY(${-Math.max(0, text.children[i].offsetTop - 58)}px)`;
+}
+
+function showStats() {
+  const elapsed = state === 'ready' ? 0 : state === 'done' ? saved.seconds : (performance.now() - startedAt) / 1000;
+  const left = Math.max(0, Math.ceil(saved.seconds - elapsed));
+  $('time').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+  $('speed').textContent = num(correctLetters() / Math.max(elapsed, 1));
+  $('accuracy').textContent = good + bad ? Math.round(100 * good / (good + bad)) + '%' : '–';
+}
+
+function showHint() {
+  $('hint').textContent = state === 'done' ? 'Vreme je isteklo.'
+    : document.activeElement !== input ? 'Klikni na papir pa kucaj.'
+    : state === 'ready' ? 'Vreme kreće s prvim slovom.' : '';
+}
+
+function showBest() {
+  const b = saved.best[saved.seconds];
+  $('best').textContent = b ? `Rekord za ${saved.seconds === 60 ? '1 minut' : '2 minuta'}: ${num(b)} slova u sekundi` : '';
+}
+
+function reset() {
+  clearInterval(timer);
+  words = []; last = ''; good = bad = 0; state = 'ready';
+  input.value = ''; input.readOnly = false;
+  text.replaceChildren(); text.style.transform = '';
+  $('view').hidden = false; $('result').hidden = true;
+  addWords(150);
+  $('min1').setAttribute('aria-pressed', saved.seconds === 60);
+  $('min2').setAttribute('aria-pressed', saved.seconds === 120);
+  $('marks').setAttribute('aria-pressed', saved.marks);
+  input.focus({ preventScroll: true });
+  showStats(); showBest(); showHint();
+}
+
+function finish() {
+  clearInterval(timer);
+  state = 'done'; input.readOnly = true; input.value = last;
+  const letters = correctLetters(), speed = letters / saved.seconds, old = saved.best[saved.seconds] ?? 0;
+  $('score').innerHTML = `${num(speed)} <small>slova u sekundi</small>`;
+  $('summary').textContent = `Tačnih slova: ${letters}. Pogrešnih otkucaja: ${bad}.`;
+  $('record').textContent = speed > old ? 'Novi rekord!' : '';
+  if (speed > old) { saved.best[saved.seconds] = speed; save(); }
+  $('view').hidden = true; $('result').hidden = false;
+  showStats(); showBest(); showHint();
+}
+
+function tick() {
+  if (performance.now() - startedAt >= saved.seconds * 1000) finish();
+  else showStats();
+}
+
+input.addEventListener('input', () => {
+  if (state === 'done') return;
+  if (state === 'running' && performance.now() - startedAt >= saved.seconds * 1000) return finish();
+
+  // Mala slova, bez duplih razmaka i najviše 6 slova viška po reči.
+  const v = input.value.toLowerCase().replace(/^ +/, '').replace(/ {2,}/g, ' ')
+    .split(' ').map((t, i) => t.slice(0, (words[i]?.length ?? 0) + 6)).join(' ');
+  if (v !== input.value) input.value = v;
+  if (v === last) return;
+
+  if (state === 'ready') { state = 'running'; startedAt = performance.now(); timer = setInterval(tick, 100); }
+
+  // Svaki novi otkucaj je tačan ili pogrešan, i kad se kasnije ispravi.
+  let k = 0;
+  while (k < v.length && v[k] === last[k]) k++;
+  for (let p = k; p < v.length; p++) {
+    const before = v.slice(0, p).split(' '), i = before.length - 1, t = before[i];
+    (v[p] === ' ' ? t.length >= words[i].length : v[p] === words[i][t.length]) ? good++ : bad++;
+  }
+
+  const typed = v.split(' '), was = last.split(' ').length;
+  last = v;
+  if (typed.length > words.length - 50) addWords(100);
+  for (let i = Math.min(was, typed.length, v.slice(0, k).split(' ').length) - 1; i < Math.max(was, typed.length); i++) drawWord(i, typed);
+  scrollToWord(typed.length - 1);
+  showStats(); showHint();
+});
+
+// Kucanje ide samo na kraj: bez lepljenja i pomeranja kursora.
+input.addEventListener('beforeinput', e => { if (/Paste|Drop/.test(e.inputType)) e.preventDefault(); });
+input.addEventListener('keydown', e => { if (/^(Arrow|Home|End|Page)/.test(e.key) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a')) e.preventDefault(); });
+for (const type of ['click', 'select', 'focus']) input.addEventListener(type, () => input.setSelectionRange(input.value.length, input.value.length));
+for (const type of ['focus', 'blur']) input.addEventListener(type, showHint);
+
+addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); reset(); } });
+addEventListener('resize', () => scrollToWord(last.split(' ').length - 1));
+const setting = (id, change) => $(id).addEventListener('click', () => { change(); save(); reset(); });
+setting('min1', () => saved.seconds = 60);
+setting('min2', () => saved.seconds = 120);
+setting('marks', () => saved.marks = !saved.marks);
+$('again').addEventListener('click', reset);
+
+reset();
+}
+</script>
+</body>
+</html>
