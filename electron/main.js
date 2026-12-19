@@ -10,6 +10,7 @@ function loadSettings() {
 }
 
 let win;
+const toggleFullscreen = () => win?.setFullScreen(!win.isFullScreen());
 
 function createWindow() {
   win = new BrowserWindow({
@@ -17,7 +18,7 @@ function createWindow() {
     fullscreen: loadSettings().fullscreen,
     show: false, backgroundColor: '#1b1411',
     icon: path.join(here, '../build/icon.png'),
-    webPreferences: { preload: path.join(here, 'preload.cjs'), devTools: !app.isPackaged },
+    webPreferences: { preload: path.join(here, 'preload.cjs'), devTools: !app.isPackaged, autoplayPolicy: 'no-user-gesture-required' },
   });
 
   win.once('ready-to-show', () => win.show());
@@ -25,10 +26,13 @@ function createWindow() {
 
   // F11 prebacuje između celog ekrana i prozora; igra pamti poslednji izbor.
   win.webContents.on('before-input-event', (event, key) => {
-    if (key.type === 'keyDown' && key.key === 'F11') { event.preventDefault(); win.setFullScreen(!win.isFullScreen()); }
+    if (key.type === 'keyDown' && key.key === 'F11') { event.preventDefault(); toggleFullscreen(); }
   });
   for (const [name, fullscreen] of [['enter-full-screen', true], ['leave-full-screen', false]]) {
-    win.on(name, () => { try { fs.writeFileSync(settingsFile, JSON.stringify({ fullscreen })); } catch {} });
+    win.on(name, () => {
+      win.webContents.send('fullscreen', fullscreen);
+      try { fs.writeFileSync(settingsFile, JSON.stringify({ fullscreen })); } catch {}
+    });
   }
 
   // Igra nikad ne napušta svoju stranicu i ne otvara druge prozore.
@@ -43,6 +47,8 @@ else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.on('window-all-closed', () => app.quit());
   ipcMain.on('quit', () => app.quit());
+  ipcMain.on('toggle-fullscreen', toggleFullscreen);
+  ipcMain.handle('is-fullscreen', () => win.isFullScreen());
   Menu.setApplicationMenu(null);
   app.whenReady().then(createWindow);
 }

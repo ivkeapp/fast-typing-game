@@ -1,0 +1,26 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /boards/{board}/scores/{player} {
+      // Granice su iznad onoga što čovek može da otkuca, da očigledno lažni rezultati ne prođu.
+      function validScore(score) {
+        return score is number && score > 0
+          && ((board in ['speed45', 'speed90'] && score <= 25) || (board == 'fall' && score <= 200000));
+      }
+      function valid() {
+        let d = request.resource.data;
+        return request.auth != null && request.auth.uid == player
+          && d.keys().hasOnly(['name', 'score', 'at']) && d.keys().hasAll(['name', 'score', 'at'])
+          && d.name is string && d.name.size() >= 2 && d.name.size() <= 16
+          && validScore(d.score) && d.at == request.time;
+      }
+
+      allow get: if true;
+      allow list: if request.query.limit <= 10 || request.auth != null;
+      allow create: if valid();
+      allow update: if valid() && request.resource.data.score >= resource.data.score;   // rekord može samo da raste
+      allow delete: if request.auth != null && request.auth.uid == player;
+    }
+  }
+}

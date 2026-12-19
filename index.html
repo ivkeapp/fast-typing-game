@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Brzo kucanje</title>
-<meta name="claude:search" content="Igra kucanja na srpskom (typing speed test) u piksel stilu. Igrač prekucava nasumične reči jedan ili dva minuta, a igra meri tačna slova po sekundi, tačnost i greške i pamti rekord. Ostali delovi se otključavaju redom: reči koje padaju, trka automobila, vežbanje slabih slova i prekucavanje rečenica. Izgleda kao crvena pisaća mašina na radnom stolu noću.">
+<meta name="claude:search" content="Igra kucanja na srpskom (typing speed test) u piksel stilu. Igrač prekucava nasumične reči 45 ili 90 sekundi, a igra meri tačna slova po sekundi, tačnost i greške i pamti rekord. Ostali delovi se otključavaju redom: reči koje padaju, trka automobila, vežbanje slabih slova i prekucavanje rečenica. Izgleda kao crvena pisaća mašina na radnom stolu noću.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="/src/ui/ikona-igre.png">
 </head>
@@ -13,16 +13,52 @@
   <div id="menuButtons">
     <button id="play" class="tab primary" type="button"></button>
     <button id="scores" class="tab" type="button" disabled></button>
-    <button id="settings" class="tab" type="button" disabled></button>
+    <button id="settings" class="tab" type="button"></button>
     <button id="quit" class="tab" type="button"></button>
   </div>
   <p id="progress"></p>
+  <button class="btn soundToggle" type="button"></button>
 </section>
 
-<main hidden>
+<section id="settingsScreen" class="screen" aria-label="Podešavanja" hidden>
+  <header>
+    <h1>Podešavanja</h1>
+    <div class="tools"><button class="btn soundToggle" type="button"></button><button id="settingsBack" class="btn" type="button">Meni</button></div>
+  </header>
+  <div id="settingsSheet">
+    <div class="row"><span data-icon="zvuk">Zvuk</span><button id="soundSwitch" class="btn" type="button"></button></div>
+    <div class="row"><label for="music" data-icon="muzika">Muzika</label><div class="steps"><input id="music" type="range" min="0" max="5"></div></div>
+    <div class="row"><label for="effects" data-icon="efekti">Efekti</label><div class="steps"><input id="effects" type="range" min="0" max="5"></div></div>
+    <div class="row" id="displayRow"><span>Prikaz (F11)</span><button id="display" class="btn" type="button"></button></div>
+  </div>
+</section>
+
+<section id="scoresScreen" class="screen" aria-label="Najbolji rezultati" hidden>
+  <header>
+    <h1>Najbolji rezultati</h1>
+    <div class="tools"><button class="btn soundToggle" type="button"></button><button id="scoresBack" class="btn" type="button">Meni</button></div>
+  </header>
+  <div id="boards">
+    <button id="board-speed45" class="btn" type="button"></button>
+    <button id="board-speed90" class="btn" type="button"></button>
+    <button id="board-fall" class="btn" type="button"></button>
+  </div>
+  <div id="listSheet">
+    <ol id="list"></ol>
+    <p id="listStatus" role="status"></p>
+  </div>
+  <form id="nickForm">
+    <label for="nick">Nadimak</label>
+    <input id="nick" type="text" placeholder="Nadimak" maxlength="16" autocomplete="off" spellcheck="false">
+    <button class="btn" type="submit">Sačuvaj</button>
+  </form>
+  <p id="nickNote"></p>
+</section>
+
+<main class="screen" hidden>
   <header>
     <h1>Brzo kucanje</h1>
-    <button id="openMenu" class="btn" type="button">Meni</button>
+    <div class="tools"><button class="btn soundToggle" type="button"></button><button id="openMenu" class="btn" type="button">Meni</button></div>
     <p id="best"></p>
   </header>
 
@@ -55,8 +91,8 @@
     <div id="case">
       <dl id="stats"></dl>
       <div id="controls">
-        <button id="min1" class="btn" type="button">1 minut</button>
-        <button id="min2" class="btn" type="button">2 minuta</button>
+        <button id="min1" class="btn" type="button">45 sekundi</button>
+        <button id="min2" class="btn" type="button">90 sekundi</button>
         <button id="easy" class="btn" type="button">Lako</button>
         <button id="mid" class="btn" type="button">Srednje</button>
         <button id="hard" class="btn" type="button">Teško</button>

@@ -2,6 +2,8 @@ import '@fontsource/jersey-15';
 import '@fontsource/vt323';
 import './style.css';
 import { WORDS, SENTENCES } from './words.js';
+import { setUpScores } from './scores.js';
+import { setUpSound } from './sound.js';
 
 const $ = id => document.getElementById(id);
 const input = $('typed'), text = $('text');
@@ -11,16 +13,19 @@ const images = import.meta.glob('./ui/*.png', { eager: true, import: 'default' }
 const sprite = (name, w, h) => `<img src="${images[`./ui/${name}.png`]}" alt="" style="width:calc(${w}*var(--p));height:calc(${h}*var(--p))">`;
 
 // Podešavanja i rekordi ostaju u ovom browseru.
-let saved = { mode: 'speed', seconds: 60, marks: false, rival: 'easy', best: {}, sentences: {}, letters: {} };
+let saved = { mode: 'speed', seconds: 45, marks: false, rival: 'easy', best: {}, sentences: {}, letters: {}, sound: true, music: 3, effects: 4 };
 try { saved = { ...saved, ...JSON.parse(localStorage.getItem('brzo-kucanje')) }; } catch {}
+if (![45, 90].includes(saved.seconds)) saved.seconds = 45;   // ranije je trajalo 60 ili 120 sekundi
 const save = () => { try { localStorage.setItem('brzo-kucanje', JSON.stringify(saved)); } catch {} };
+
+const sound = setUpSound(saved);
 
 // Delovi igre, redom. Svaki se otključava uspehom u prethodnom.
 // timed: kuca se do isteka vremena; count: kuca se toliko reči, a greške moraju da se isprave.
 const PARTS = {
   speed: { name: 'Brzina', icon: 'brzina', timed: true, open: () => true },
-  fall: { name: 'Reči koje padaju', icon: 'padanje', button: 'drop', need: '3 slova/s', open: () => Object.values(saved.best).some(b => Math.round(b * 10) / 10 >= 3),
-    how: 'Reči koje padaju se otključavaju na 3 slova u sekundi.' },
+  fall: { name: 'Reči koje padaju', icon: 'padanje', button: 'drop', need: '1,5 slova/s', open: () => Object.values(saved.best).some(b => Math.round(b * 10) / 10 >= 1.5),
+    how: 'Reči koje padaju se otključavaju na 1,5 slova u sekundi.' },
   race: { name: 'Trka', icon: 'trka', need: '5. nivo', count: 30, open: () => saved.level >= 5, how: 'Trka se otključava na 5. nivou reči koje padaju.' },
   weak: { name: 'Slaba slova', icon: 'slova', need: 'pobeda u trci', count: 30, open: () => !!saved.won, how: 'Slaba slova se otključavaju pobedom u trci na bilo kojoj težini.' },
   sentences: { name: 'Rečenice', icon: 'recenice', need: 'vežba 90%', timed: true, open: () => !!saved.drilled, how: 'Rečenice se otključavaju vežbom slabih slova sa bar 90% tačnosti.' },
@@ -121,7 +126,7 @@ function typeText() {
     .split(' ').map((t, i) => t.slice(0, (words[i]?.length ?? 0) + 6)).join(' ');
   if (mode !== 'sentences') v = v.toLowerCase();
   if (part.count && v.split(' ').slice(0, -1).some((t, i) => t !== words[i])) {   // nema dalje dok reč nije tačna
-    if (v.length > last.length) bad++;
+    if (v.length > last.length) { bad++; sound.play('error'); }
     v = last;
   }
   if (v !== input.value) input.value = v;
@@ -134,7 +139,9 @@ function typeText() {
   while (k < v.length && v[k] === last[k]) k++;
   for (let p = k; p < v.length; p++) {
     const before = v.slice(0, p).split(' '), i = before.length - 1, t = before[i], target = words[i];
-    v[p] === ' ' ? count(null, t.length >= target.length) : count(target[t.length], v[p] === target[t.length]);
+    const ok = v[p] === ' ' ? t.length >= target.length : v[p] === target[t.length];
+    count(v[p] === ' ' ? null : target[t.length], ok);
+    if (p === v.length - 1) sound.play(!ok ? 'error' : v[p] === ' ' ? 'space' : 'key');
   }
 
   const typed = v.split(' '), was = last.split(' ').length;
@@ -155,6 +162,7 @@ function finish() {
   endTime = part.timed ? saved.seconds : elapsed();
   clearInterval(timer);
   state = 'done'; input.readOnly = true; input.value = last;
+  sound.play('bell');
   const letters = correctLetters(), speed = letters / endTime, errors = `Pogrešnih otkucaja: ${bad}.`;
 
   if (mode === 'race') {
@@ -230,7 +238,7 @@ function frame(now) {
   if (!focused) return;   // pauza
 
   // Svaki nivo (5 reči) malo ubrzava padanje i skraćuje razmak između reči.
-  const fallTime = Math.max(2.5, 10 * .96 ** (level - 1)), gap = Math.max(.4, 2.2 * .945 ** (level - 1));
+  const fallTime = Math.max(2.2, 8 * .96 ** (level - 1)), gap = Math.max(.4, 2.2 * .945 ** (level - 1));
   for (const d of drops) d.y += dt / fallTime;
   if (drops[0]?.y >= 1) missDrop();
   if (state !== 'running') return;
@@ -244,6 +252,7 @@ function missDrop() {
   d.el.remove();
   if (d.word.startsWith(buffer)) input.value = buffer = '';
   lives--;
+  sound.play('life');
   $('roller').classList.add('hit');
   clearTimeout(hitTimer);
   hitTimer = setTimeout(() => $('roller').classList.remove('hit'), 350);
@@ -256,7 +265,9 @@ function clearDrop(d) {
   d.el.innerHTML = `<i class="boom"></i>+${d.word.length * level}`;
   setTimeout(() => d.el.remove(), 400);
   points += d.word.length * level;
+  const before = level;
   level = 1 + Math.floor(++cleared / 5);
+  sound.play(level > before ? 'level' : 'pop');
 }
 
 function typeFall() {
@@ -265,11 +276,12 @@ function typeFall() {
   else if (v.startsWith(buffer)) for (const c of v.slice(buffer.length)) {
     const d = drops.find(d => d.word.startsWith(buffer + c));
     if (!d) {
-      if (state === 'running') count(buffer && drops.find(d => d.word.startsWith(buffer))?.word[buffer.length], false);
+      if (state === 'running') { count(buffer && drops.find(d => d.word.startsWith(buffer))?.word[buffer.length], false); sound.play('error'); }
       continue;
     }
     if (state === 'ready') { state = 'running'; nextDrop = 2.2; lastFrame = performance.now(); raf = requestAnimationFrame(frame); }
     count(c, true);
+    sound.play('key');
     buffer += c;
     if (buffer === d.word) { clearDrop(d); buffer = ''; }
   }
@@ -328,7 +340,7 @@ function showHint() {
 }
 
 function showBest() {
-  const time = saved.seconds === 60 ? '1 minut' : '2 minuta', best = { speed: saved.best, sentences: saved.sentences }[mode]?.[saved.seconds];
+  const time = `${saved.seconds} sekundi`, best = { speed: saved.best, sentences: saved.sentences }[mode]?.[saved.seconds];
   const [label, value] = mode === 'fall' ? ['Rekord', saved.fall && `${saved.fall} poena`]
     : mode === 'race' ? ['Najbrža trka', saved.race && `${num(saved.race)} slova u sekundi`]
     : mode === 'weak' ? ['Cilj vežbe', 'bar 90% tačnosti']
@@ -348,7 +360,7 @@ function showButtons() {
   const next = Object.values(PARTS).find(p => !p.open());
   $('lock').hidden = !next;
   $('lock').textContent = next?.how ?? '';
-  for (const [id, seconds] of [['min1', 60], ['min2', 120]]) {
+  for (const [id, seconds] of [['min1', 45], ['min2', 90]]) {
     $(id).hidden = !part.timed;
     $(id).setAttribute('aria-pressed', saved.seconds === seconds);
   }
@@ -366,7 +378,9 @@ const showAll = () => { showButtons(); showStats(); showBest(); showHint(); };
 function showResult(value, unit, summary, update) {
   const before = opened(), record = update();
   save();
+  if (record) { scores.sync(); sound.play('stamp'); }
   news = opened().find(p => !before.includes(p));
+  if (news) sound.play('unlock');
   $('score').textContent = value;
   $('unit').textContent = unit;
   $('summary').textContent = summary;
@@ -419,37 +433,53 @@ input.addEventListener('keydown', e => { if (/^(Arrow|Home|End|Page)/.test(e.key
 for (const type of ['click', 'select', 'focus']) input.addEventListener(type, () => input.setSelectionRange(input.value.length, input.value.length));
 for (const type of ['focus', 'blur']) input.addEventListener(type, () => { focused = type === 'focus'; showHint(); });
 
-addEventListener('keydown', e => { if (e.key === 'Escape' && $('menu').hidden) { e.preventDefault(); reset(); } });
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !$('menu').hidden) return;
+  e.preventDefault();
+  document.querySelector('main').hidden ? show('menu') : reset();
+});
 addEventListener('resize', () => mode === 'fall' ? drops.forEach(placeDrop) : scrollToWord(last.split(' ').length - 1));
 const setting = (id, change) => $(id).addEventListener('click', () => { Object.assign(saved, change()); save(); reset(); });
 for (const [p, { button = p }] of Object.entries(PARTS)) setting(button, () => ({ mode: p }));
 for (const rival of ['easy', 'mid', 'hard', 'mine']) setting(rival, () => ({ rival }));
-setting('min1', () => ({ seconds: 60 }));
-setting('min2', () => ({ seconds: 120 }));
+setting('min1', () => ({ seconds: 45 }));
+setting('min2', () => ({ seconds: 90 }));
 setting('marks', () => ({ marks: !saved.marks }));
 setting('next', () => ({ mode: news }));
 $('again').addEventListener('click', reset);
 
-// --- Glavni meni ---
+// --- Glavni meni i ostali ekrani ---
+
+const scores = setUpScores(saved, save);
+$('scores').disabled = !scores.enabled;
 
 // window.desktop postoji samo u Windows verziji (electron/preload.cjs); stranica u browseru ne može sama da se ugasi.
 $('quit').hidden = !window.desktop;
 $('quit').addEventListener('click', () => window.desktop.quit());
-for (const [id, icon, label, note] of [['play', 'igraj', 'Igraj'], ['scores', 'pehar', 'Najbolji rezultati', 'uskoro'], ['settings', 'podesavanja', 'Podešavanja', 'uskoro'], ['quit', 'izlaz', 'Ugasi igru']]) {
+for (const [id, icon, label, note] of [['play', 'igraj', 'Igraj'], ['scores', 'pehar', 'Najbolji rezultati', scores.enabled ? '' : 'uskoro'], ['settings', 'podesavanja', 'Podešavanja'], ['quit', 'izlaz', 'Ugasi igru']]) {
   $(id).innerHTML = sprite('ikona-' + icon, 15, 14) + `<span>${label}${note ? `<small>${note}</small>` : ''}</span>`;
 }
 
-function showMenu(open) {
-  reset();   // izlazak u meni prekida igru, a ulazak počinje novu
-  if (open) input.blur();
-  $('menu').hidden = !open;
-  document.querySelector('main').hidden = open;
-  $('progress').textContent = `Otključano delova: ${opened().length} od ${Object.keys(PARTS).length}`;
-  open ? $('play').focus() : reset();
+function show(screen) {
+  reset();   // izlazak iz igre je prekida, a ulazak počinje novu
+  input.blur();
+  $('menu').hidden = screen !== 'menu';
+  $('scoresScreen').hidden = screen !== 'scores';
+  $('settingsScreen').hidden = screen !== 'settings';
+  document.querySelector('main').hidden = screen !== 'game';
+  if (screen === 'game') reset();
+  if (screen === 'scores') { scores.open(); $('scoresBack').focus(); }
+  if (screen === 'settings') $('settingsBack').focus();
+  if (screen === 'menu') {
+    $('progress').textContent = `Otključano delova: ${opened().length} od ${Object.keys(PARTS).length}`;
+    $('play').focus();
+  }
 }
 
-$('play').addEventListener('click', () => showMenu(false));
-$('openMenu').addEventListener('click', () => showMenu(true));
+$('play').addEventListener('click', () => show('game'));
+$('scores').addEventListener('click', () => show('scores'));
+$('settings').addEventListener('click', () => show('settings'));
+for (const id of ['openMenu', 'scoresBack', 'settingsBack']) $(id).addEventListener('click', () => show('menu'));
 $('menu').addEventListener('keydown', e => {
   const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
   if (!step) return;
@@ -458,4 +488,52 @@ $('menu').addEventListener('keydown', e => {
   list[(list.indexOf(document.activeElement) + step + list.length) % list.length].focus();
 });
 
-showMenu(true);
+// --- Zvuk i podešavanja ---
+
+function showSettings() {
+  for (const b of document.querySelectorAll('.soundToggle')) {
+    b.innerHTML = sprite(saved.sound ? 'ikona-zvuk' : 'ikona-bez-zvuka', 15, 14);
+    b.setAttribute('aria-label', 'Zvuk');
+    b.setAttribute('aria-pressed', saved.sound);
+    b.title = saved.sound ? 'Isključi zvuk' : 'Uključi zvuk';
+  }
+  $('soundSwitch').textContent = saved.sound ? 'Uključen' : 'Isključen';
+  $('soundSwitch').setAttribute('aria-pressed', saved.sound);
+  for (const id of ['music', 'effects']) {
+    $(id).value = saved[id];
+    $(id).parentElement.style.setProperty('--on', saved[id]);
+  }
+}
+
+function changeSettings(change) {
+  Object.assign(saved, change);
+  save();
+  sound.update();
+  showSettings();
+}
+
+for (const b of [...document.querySelectorAll('.soundToggle'), $('soundSwitch')]) {
+  b.addEventListener('mousedown', e => e.preventDefault());   // tastatura ostaje u igri, pa se ona ne pauzira
+  b.addEventListener('click', () => changeSettings({ sound: !saved.sound }));
+}
+for (const id of ['music', 'effects']) {
+  const set = value => { changeSettings({ [id]: value }); sound.play('key'); };
+  $(id).addEventListener('input', () => set(+$(id).value));   // strelice na tastaturi
+  $(id).parentElement.addEventListener('click', e => {
+    const box = e.currentTarget.getBoundingClientRect(), step = Math.ceil((e.clientX - box.left) / box.width * 5);
+    $(id).focus();
+    set(step === 1 && saved[id] === 1 ? 0 : Math.min(5, Math.max(1, step)));   // klik na jedinu upaljenu dirku stišava do kraja
+  });
+}
+document.addEventListener('click', e => { if (e.target.closest('button')) sound.play('click'); });
+
+for (const label of document.querySelectorAll('[data-icon]')) label.insertAdjacentHTML('afterbegin', sprite('ikona-' + label.dataset.icon, 15, 14));
+$('displayRow').hidden = !window.desktop;
+if (window.desktop) {
+  $('display').addEventListener('click', () => window.desktop.toggleFullscreen());
+  window.desktop.onFullscreen(full => { $('display').textContent = full ? 'Ceo ekran' : 'Prozor'; });
+}
+
+showSettings();
+show('menu');
+scores.sync();   // ako neki rekord nije poslat zbog interneta

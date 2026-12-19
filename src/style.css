@@ -14,8 +14,8 @@
 [hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;color:var(--cream);font:var(--ui)/1.1 var(--font);overflow-x:clip;image-rendering:pixelated}
-main{min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:8px 16px;background:#1b1411 url(./ui/pozadina.png) 50% 100%/calc(427*var(--bg)) auto no-repeat}
-main>*{width:100%;max-width:calc(404*var(--p))}
+.screen{min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:8px 16px;background:#1b1411 url(./ui/pozadina.png) 50% 100%/calc(427*var(--bg)) auto no-repeat}
+.screen>*{width:100%;max-width:calc(404*var(--p))}
 h1,p,dl,dd{margin:0;font-weight:400}
 img{display:block;flex:none}
 /* glavni meni: scena je desno, dugmad levo */
@@ -26,8 +26,8 @@ img{display:block;flex:none}
 #progress{margin-left:calc(6*var(--p));color:var(--soft)}
 /* tabla sa naslovom i pločica sa rekordom */
 header{display:flex;justify-content:space-between}
-main h1,#best{width:calc(120*var(--p));height:calc(24*var(--p));display:flex;flex-direction:column;align-items:center;justify-content:center;border:0 solid}
-main h1{padding-bottom:calc(1*var(--p));font-size:calc(14*var(--p));line-height:1;border-image:url(./ui/tabla.png) 0 20 fill/0 calc(20*var(--p))}
+.screen h1,#best{width:calc(120*var(--p));height:calc(24*var(--p));display:flex;flex-direction:column;align-items:center;justify-content:center;border:0 solid}
+.screen h1{padding-bottom:calc(1*var(--p));font-size:calc(14*var(--p));line-height:1;border-image:url(./ui/tabla.png) 0 20 fill/0 calc(20*var(--p))}
 #best{border-image:url(./ui/plocica.png) 0 8 fill/0 calc(8*var(--p))}
 #best b{font-weight:400;font-size:calc(var(--ui) + 3px)}
 #best{line-height:1}
@@ -116,15 +116,51 @@ body::after{content:url(./ui/valjak-udar.png) url(./ui/iskra.png) url(./ui/dugme
 @media(max-width:1199px),(max-height:769px){.race{--w:30px;--l:36px}}
 @media(min-width:1650px) and (min-height:1040px){.race{--w:53px;--l:63px}}
 @media(min-width:2060px) and (min-height:1300px){.race{--w:66px;--l:78px}}
+/* dugmad gore desno i podešavanja */
+.tools{display:flex;gap:calc(2*var(--p))}
+.soundToggle{flex:none;width:calc(27*var(--p));padding:0 0 calc(5*var(--p))!important;display:grid;place-items:center}
+#menu{position:relative}
+#menu .soundToggle{position:absolute;top:16px;right:max(16px,4vw)}
+#settingsScreen{gap:calc(5*var(--p))}
+#settingsSheet{max-width:calc(260*var(--p));padding:calc(10*var(--p)) calc(16*var(--p)) calc(14*var(--p));display:grid;gap:calc(5*var(--p));color:var(--ink);border:0 solid;border-image:url(./ui/papir.png) 4 20 30 20 fill/calc(4*var(--p)) calc(20*var(--p)) calc(30*var(--p))}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:calc(24*var(--p));font-size:calc(var(--ui) + 9px)}
+[data-icon]{display:flex;align-items:center;gap:calc(3*var(--p))}
+.row .btn{min-width:calc(62*var(--p));font-size:var(--ui)}
+/* jačina su dirke: upaljenih ima koliko je --on, a preko njih je providan klizač */
+.steps{position:relative;cursor:pointer;width:calc(95*var(--p));height:calc(16*var(--p));background:url(./ui/dirka.png) 0 0/calc(19*var(--p)) calc(16*var(--p)) repeat-x;border-radius:calc(2*var(--p))}
+.steps::before{content:"";position:absolute;inset:0 auto 0 0;width:calc(var(--on)*19*var(--p));background:url(./ui/dirka-savladana.png) 0 0/calc(19*var(--p)) calc(16*var(--p)) repeat-x}
+.steps input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+.steps:focus-within{outline:var(--p) solid var(--orange);outline-offset:var(--p)}
+/* najbolji rezultati */
+#scoresScreen{gap:calc(3*var(--p))}
+#scoresScreen h1{width:calc(150*var(--p))}
+#boards,#nickForm{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:calc(2*var(--p))}
+#listSheet{max-width:calc(300*var(--p));min-height:calc(130*var(--p));padding:calc(6*var(--p)) calc(12*var(--p));color:var(--ink);border:0 solid;border-image:url(./ui/papir.png) 4 20 30 20 fill/calc(4*var(--p)) calc(20*var(--p)) calc(30*var(--p))}
+#list{margin:0;padding:0;list-style:none;font:calc(11*var(--p))/calc(11.5*var(--p)) var(--mono)}
+#list li{display:grid;grid-template-columns:4ch minmax(0,1fr) auto;gap:1ch}
+#list li span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .mine{color:var(--red)}
+#list .mine:nth-child(11){border-top:var(--p) dashed var(--soft)}
+#listStatus{color:var(--mut);font-size:calc(var(--ui) + 2px)}
+#nick{width:calc(90*var(--p));height:calc(18*var(--p));padding:0 calc(4*var(--p));border:var(--p) solid var(--soft);border-radius:calc(3*var(--p));background:#120f0e;color:var(--cream);font:calc(var(--ui) + 2px) var(--font)}
+#nick:focus-visible{outline:none;border-color:var(--orange)}
+#nickNote{text-align:center;color:var(--soft)}
 /* telefon: bez tela mašine, a tokom kucanja ostaju samo brojke, papir i prekid */
 @media(max-width:600px){
-main{padding:8px;justify-content:flex-start;gap:8px}
+.screen{padding:8px;justify-content:flex-start;gap:8px}
 #menu{align-items:center;background:linear-gradient(#120f0eb0,#120f0e90),#1b1411 url(./ui/scena.png) 72% 100%/calc(427*var(--bg)) auto no-repeat}
 #menu h1{width:100%}#logo{width:min(100%,calc(179*var(--p)));height:auto;margin:auto}
 #menuButtons,#progress{margin-left:0}
-#openMenu{order:7;align-self:center}
-header,#machine,#case{display:contents}
-main>*,main h1,#best,#modes,#lock,#paper,#roller,#stats,#controls{width:100%;max-width:440px;margin:0}
+main .tools{order:7;justify-content:center}
+.screen header{flex-wrap:wrap;justify-content:center;gap:8px}
+#scoresScreen h1{width:100%}
+#settingsSheet{padding-inline:calc(6*var(--p))}.row{font-size:calc(var(--ui) + 3px)}.row .btn{min-width:130px}.steps{--p:2px}
+#listSheet{padding:calc(5*var(--p)) calc(5*var(--p))}
+#list{font-size:25px;line-height:1.35}#list li{grid-template-columns:3ch minmax(0,1fr) auto;gap:.6ch}
+#boards .btn{padding-inline:calc(6*var(--p))}
+#nickForm label{display:none}#nick{flex:1}
+main header,#machine,#case{display:contents}
+.screen>*,.screen h1,#best,#modes,#lock,#paper,#roller,#stats,#controls{width:100%;max-width:440px;margin:0}
 #modes{order:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:calc(1*var(--p))}
 #modes button{--k:13;--i:url(./ui/dugme.png);height:calc(24*var(--p));padding:0 0 calc(5*var(--p));justify-content:center}
 #modes button:hover{--i:url(./ui/dugme-prelaz.png)}
@@ -156,7 +192,7 @@ dd{height:calc(12*var(--p));font-size:calc(11*var(--p));line-height:calc(12*var(
 #result>div:first-child{gap:4px}
 #score{font-size:calc(27*var(--p))}
 #news{height:auto;padding:8px;flex-direction:column;border-image:none;background:var(--red);box-shadow:inset 0 0 0 var(--p) #6d0e0b;text-align:center}
-[data-state=ready] #again,[data-state=running] main :is(h1,#best,#modes,#lock,.btn:not(#again)),[data-state=running] #again .start{display:none}
+[data-state=ready] #again,[data-state=running] main :is(h1,#best,#modes,#lock,.btn:not(#again):not(.soundToggle)),[data-state=running] #again .start{display:none}
 [data-state=running] #stats{order:0}
 [data-state=running] #again .stop{display:inline}
 }
